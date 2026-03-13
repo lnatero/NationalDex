@@ -67,84 +67,93 @@ export interface PokemonMove {
   description: string;
   priority: number;
   target: string;
+  generation: number;
 }
 
 function parseLearnMethod(source: string): {
   method: LearnMethod;
   level: number;
+  gen: number;
 } {
-  const _genChar = source[0];
+  const genChar = source[0];
   const methodChar = source[1];
   const rest = source.slice(2);
+  const gen = Number.parseInt(genChar, 10) || 0;
 
   switch (methodChar) {
     case "L":
-      return { method: "level-up", level: Number.parseInt(rest, 10) || 0 };
+      return { method: "level-up", level: Number.parseInt(rest, 10) || 0, gen };
     case "M":
-      return { method: "machine", level: 0 };
+      return { method: "machine", level: 0, gen };
     case "E":
-      return { method: "egg", level: 0 };
+      return { method: "egg", level: 0, gen };
     case "T":
-      return { method: "tutor", level: 0 };
+      return { method: "tutor", level: 0, gen };
     default:
-      return { method: "other", level: 0 };
+      return { method: "other", level: 0, gen };
   }
 }
 
 export async function getPokemonMoves(
   speciesName: string,
-  genNum = 9,
+  _genNum = 9,
 ): Promise<PokemonMove[]> {
-  const learnset = await getLearnset(speciesName, genNum);
-  if (!learnset?.learnset) return [];
-
   const moves: PokemonMove[] = [];
-  const gen = gens.get(genNum);
 
-  for (const [moveId, sources] of Object.entries(learnset.learnset)) {
-    const move = gen.moves.get(moveId);
-    if (!move || !move.exists) continue;
+  // Query each generation's learnset independently to get complete data.
+  // A single gen's learnset doesn't include full historical data for older gens.
+  for (let g = 1; g <= 9; g++) {
+    const gen = gens.get(g);
 
-    // Try to find sources from the target generation first, then fall back to
-    // the most recent generation available. This handles Pokemon not in Gen 9
-    // games (like Weedle) by showing their most recent learnset.
-    let targetSources = sources.filter((s) => s.startsWith(genNum.toString()));
+    // Check if this species exists in this generation
+    const species = gen.species.get(speciesName);
+    if (!species || !species.exists) continue;
 
-    // If no sources for target gen, find the most recent generation available
-    if (targetSources.length === 0) {
-      // Find the highest generation number in the sources
-      let maxGen = 0;
+    const learnset = await gen.learnsets.get(speciesName);
+    if (!learnset?.learnset) continue;
+
+    for (const [moveId, sources] of Object.entries(learnset.learnset)) {
+      const move = gen.moves.get(moveId);
+      if (!move || !move.exists) continue;
+
+      // The learnset for gen G includes all moves learnable in gen G,
+      // but sources may reference older gens (e.g., a Gen 1 move carried forward).
+      // Prefer a source from this exact gen, fall back to the most recent older source.
+      let bestSource: string | null = null;
+      let bestSourceGen = 0;
+
       for (const s of sources) {
         const sourceGen = Number.parseInt(s[0], 10);
-        if (!Number.isNaN(sourceGen) && sourceGen > maxGen) {
-          maxGen = sourceGen;
+        if (Number.isNaN(sourceGen) || sourceGen > g) continue;
+        if (sourceGen > bestSourceGen) {
+          bestSourceGen = sourceGen;
+          bestSource = s;
+        } else if (sourceGen === bestSourceGen) {
+          // Take the latest source within the same gen
+          bestSource = s;
         }
       }
-      if (maxGen > 0) {
-        targetSources = sources.filter((s) => s.startsWith(maxGen.toString()));
-      }
+
+      if (!bestSource) continue;
+
+      const { method, level } = parseLearnMethod(bestSource);
+
+      moves.push({
+        name: move.name,
+        type: move.type,
+        power: move.basePower || null,
+        accuracy: move.accuracy === true ? null : move.accuracy,
+        pp: move.pp,
+        basePower: move.basePower,
+        category: move.category,
+        learnMethod: method,
+        levelLearnedAt: level,
+        description: move.shortDesc || move.desc || "",
+        priority: move.priority,
+        target: move.target,
+        generation: g,
+      });
     }
-
-    if (targetSources.length === 0) continue;
-
-    // Prefer latest source
-    const source = targetSources[targetSources.length - 1];
-    const { method, level } = parseLearnMethod(source);
-
-    moves.push({
-      name: move.name,
-      type: move.type,
-      power: move.basePower || null,
-      accuracy: move.accuracy === true ? null : move.accuracy,
-      pp: move.pp,
-      basePower: move.basePower,
-      category: move.category,
-      learnMethod: method,
-      levelLearnedAt: level,
-      description: move.shortDesc || move.desc || "",
-      priority: move.priority,
-      target: move.target,
-    });
   }
 
   return moves;

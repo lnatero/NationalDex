@@ -1066,6 +1066,19 @@ function AbilitiesSection({ pokemon }: { pokemon: Pokemon }) {
 // Moves Section
 // ============================================================================
 
+// Generation display labels with representative game names
+const GENERATION_LABELS: Record<number, { label: string; games: string }> = {
+  1: { label: "Gen I", games: "Red / Blue / Yellow" },
+  2: { label: "Gen II", games: "Gold / Silver / Crystal" },
+  3: { label: "Gen III", games: "Ruby / Sapphire / Emerald" },
+  4: { label: "Gen IV", games: "Diamond / Pearl / Platinum" },
+  5: { label: "Gen V", games: "Black / White" },
+  6: { label: "Gen VI", games: "X / Y" },
+  7: { label: "Gen VII", games: "Sun / Moon" },
+  8: { label: "Gen VIII", games: "Sword / Shield" },
+  9: { label: "Gen IX", games: "Scarlet / Violet" },
+};
+
 function MovesSection({
   moves,
   isLoading,
@@ -1073,6 +1086,31 @@ function MovesSection({
   moves?: PokemonMove[];
   isLoading: boolean;
 }) {
+  const [selectedGen, setSelectedGen] = useState<number | null>(null);
+
+  // Get all unique generations from the moves data, sorted descending
+  const availableGens = useMemo(() => {
+    if (!moves) return [];
+    const gens = new Set<number>();
+    for (const m of moves) {
+      gens.add(m.generation);
+    }
+    return Array.from(gens).sort((a, b) => b - a);
+  }, [moves]);
+
+  // Default to the most recent generation when data loads
+  useEffect(() => {
+    if (availableGens.length > 0 && selectedGen === null) {
+      setSelectedGen(availableGens[0]);
+    }
+  }, [availableGens, selectedGen]);
+
+  // Filter moves to the selected generation
+  const filteredMoves = useMemo(() => {
+    if (!moves || selectedGen === null) return [];
+    return moves.filter((m) => m.generation === selectedGen);
+  }, [moves, selectedGen]);
+
   if (isLoading) {
     return (
       <section className="space-y-4">
@@ -1098,30 +1136,83 @@ function MovesSection({
     );
   }
 
-  const levelUpMoves = moves
+  const levelUpMoves = filteredMoves
     .filter((m) => m.learnMethod === "level-up")
     .sort((a, b) => a.levelLearnedAt - b.levelLearnedAt);
 
-  const tmMoves = moves
+  const tmMoves = filteredMoves
     .filter((m) => m.learnMethod === "machine")
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const eggMoves = moves
+  const eggMoves = filteredMoves
     .filter((m) => m.learnMethod === "egg")
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const tutorMoves = filteredMoves
+    .filter((m) => m.learnMethod === "tutor")
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const hasNoMoves =
+    levelUpMoves.length === 0 &&
+    tmMoves.length === 0 &&
+    eggMoves.length === 0 &&
+    tutorMoves.length === 0;
+
   return (
     <section className="space-y-4">
-      <Label>moves</Label>
-      <div className="space-y-6">
-        {levelUpMoves.length > 0 && (
-          <MoveGroup title="Level Up" moves={levelUpMoves} showLevel />
-        )}
-        {tmMoves.length > 0 && <MoveGroup title="TM / HM" moves={tmMoves} />}
-        {eggMoves.length > 0 && (
-          <MoveGroup title="Egg Moves" moves={eggMoves} />
+      <div className="flex items-center justify-between">
+        <Label>moves ({filteredMoves.length})</Label>
+        {availableGens.length > 1 && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Game:</span>
+            <Select
+              value={selectedGen?.toString() ?? ""}
+              onValueChange={(v) => setSelectedGen(Number.parseInt(v, 10))}
+            >
+              <SelectTrigger className="h-7 w-52 text-xs">
+                <SelectValue placeholder="Select generation" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableGens.map((gen) => {
+                  const info = GENERATION_LABELS[gen];
+                  const genMoveCount = moves.filter(
+                    (m) => m.generation === gen,
+                  ).length;
+                  return (
+                    <SelectItem
+                      key={gen}
+                      value={gen.toString()}
+                      className="text-xs"
+                    >
+                      {info?.label ?? `Gen ${gen}`} — {info?.games ?? "Unknown"}{" "}
+                      ({genMoveCount})
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
         )}
       </div>
+
+      {hasNoMoves ? (
+        <p className="text-sm text-muted-foreground">
+          No moves available for this generation.
+        </p>
+      ) : (
+        <div className="space-y-6">
+          {levelUpMoves.length > 0 && (
+            <MoveGroup title="Level Up" moves={levelUpMoves} showLevel />
+          )}
+          {tmMoves.length > 0 && <MoveGroup title="TM / HM" moves={tmMoves} />}
+          {eggMoves.length > 0 && (
+            <MoveGroup title="Egg Moves" moves={eggMoves} />
+          )}
+          {tutorMoves.length > 0 && (
+            <MoveGroup title="Tutor" moves={tutorMoves} />
+          )}
+        </div>
+      )}
     </section>
   );
 }

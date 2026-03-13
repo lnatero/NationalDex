@@ -6,10 +6,12 @@ import { useSpritePreferences } from "@/hooks/use-sprite-preferences";
 import { getPokemonMoves } from "@/lib/learnsets";
 import {
   gens,
+  findMoveAnyGen,
   getAbility,
   getAllAbilities,
   getAllItems,
   getAllMoves,
+  getAllMovesAllGens,
   getAllSpecies,
   getAllTypes,
   getGenerationName,
@@ -195,6 +197,7 @@ export function usePokemonMoves(nameOrId: string | number | null) {
         description: m.description,
         priority: m.priority,
         target: m.target,
+        generation: m.generation,
       }));
     },
     enabled: nameOrId !== null,
@@ -352,9 +355,9 @@ export function useAllMoveNames() {
   return useQuery({
     queryKey: ["all-move-names"],
     queryFn: () => {
-      return getAllMoves().map((m) => ({
-        name: m.name,
-        id: m.num,
+      return getAllMovesAllGens().map((m) => ({
+        name: m!.name,
+        id: m!.num,
       }));
     },
     staleTime: 1000 * 60 * 60 * 24,
@@ -392,16 +395,16 @@ export function useMoveList() {
   return useQuery({
     queryKey: ["move-list"],
     queryFn: () => {
-      const moves = getAllMoves().map(
+      const moves = getAllMovesAllGens().map(
         (m): MoveListItem => ({
-          id: m.num,
-          name: m.name,
-          type: m.type as PokemonType,
-          damageClass: m.category as "Physical" | "Special" | "Status",
-          power: m.basePower || null,
-          accuracy: m.accuracy === true ? null : m.accuracy,
-          pp: m.pp,
-          generation: getGenerationName(m.gen),
+          id: m!.num,
+          name: m!.name,
+          type: m!.type as PokemonType,
+          damageClass: m!.category as "Physical" | "Special" | "Status",
+          power: m!.basePower || null,
+          accuracy: m!.accuracy === true ? null : m!.accuracy,
+          pp: m!.pp,
+          generation: getGenerationName(m!.gen),
         }),
       );
       return { moves, count: moves.length };
@@ -415,7 +418,7 @@ export function useFullMoveDetail(name: string | null) {
     queryKey: ["move-detail", name],
     queryFn: () => {
       if (!name) throw new Error("Move name is required");
-      const move = getMove(name);
+      const move = findMoveAnyGen(name);
       if (!move) throw new Error("Move not found");
 
       const pokemon: FullMoveDetail["pokemon"] = [];

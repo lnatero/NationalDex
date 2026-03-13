@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { formatName, getAllMoves, getMove, toID } from "@/lib/pkmn";
+import {
+  findMoveAnyGen,
+  formatName,
+  getAllMovesAllGens,
+  toID,
+} from "@/lib/pkmn";
 import { MoveDetailClient } from "./client";
 
 export async function generateStaticParams() {
-  const moves = getAllMoves();
+  const moves = getAllMovesAllGens();
   return moves.map((m) => ({ name: toID(m.name) }));
 }
 
@@ -16,7 +21,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { name } = await params;
-  const move = getMove(name);
+  const move = findMoveAnyGen(name);
 
   if (!move) {
     return { title: "Move not found" };
@@ -42,6 +47,6 @@ export async function generateMetadata({
 
 export default async function MoveDetailPage({ params }: PageProps) {
   const { name } = await params;
-  if (!getMove(name)) notFound();
+  if (!findMoveAnyGen(name)) notFound();
   return <MoveDetailClient name={name} />;
 }

@@ -5,18 +5,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useSpritePreferences } from "@/hooks/use-sprite-preferences";
 import { getPokemonMoves } from "@/lib/learnsets";
 import {
-  gens,
   findMoveAnyGen,
+  gens,
   getAbility,
   getAllAbilities,
   getAllItems,
-  getAllMoves,
   getAllMovesAllGens,
   getAllSpecies,
   getAllTypes,
   getGenerationName,
   getItem,
-  getMove,
   getType,
   getTypeMatchups,
   toID,
@@ -356,8 +354,8 @@ export function useAllMoveNames() {
     queryKey: ["all-move-names"],
     queryFn: () => {
       return getAllMovesAllGens().map((m) => ({
-        name: m!.name,
-        id: m!.num,
+        name: m.name,
+        id: m.num,
       }));
     },
     staleTime: 1000 * 60 * 60 * 24,
@@ -397,14 +395,14 @@ export function useMoveList() {
     queryFn: () => {
       const moves = getAllMovesAllGens().map(
         (m): MoveListItem => ({
-          id: m!.num,
-          name: m!.name,
-          type: m!.type as PokemonType,
-          damageClass: m!.category as "Physical" | "Special" | "Status",
-          power: m!.basePower || null,
-          accuracy: m!.accuracy === true ? null : m!.accuracy,
-          pp: m!.pp,
-          generation: getGenerationName(m!.gen),
+          id: m.num,
+          name: m.name,
+          type: m.type as PokemonType,
+          damageClass: m.category as "Physical" | "Special" | "Status",
+          power: m.basePower || null,
+          accuracy: m.accuracy === true ? null : m.accuracy,
+          pp: m.pp,
+          generation: getGenerationName(m.gen),
         }),
       );
       return { moves, count: moves.length };

@@ -83,7 +83,7 @@ export function findMoveAnyGen(name: string) {
  */
 export function getAllMovesAllGens() {
   const seen = new Set<string>();
-  const allMoves: ReturnType<typeof getMove>[] = [];
+  const allMoves: NonNullable<ReturnType<typeof getMove>>[] = [];
 
   // Start from Gen 9 and go backwards so we prefer newer data
   for (let g = 9; g >= 1; g--) {

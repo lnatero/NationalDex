@@ -68,6 +68,7 @@ export interface PokemonMove {
   description: string;
   priority: number;
   target: string;
+  generation: number;
 }
 
 export interface EvolutionChainLink {

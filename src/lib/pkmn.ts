@@ -65,6 +65,39 @@ export function getMove(name: string, genNum = 9) {
   return gens.get(genNum).moves.get(name);
 }
 
+/**
+ * Find a move across all generations, trying the most recent first.
+ * Returns the move data from whatever generation it exists in.
+ */
+export function findMoveAnyGen(name: string) {
+  for (let g = 9; g >= 1; g--) {
+    const move = gens.get(g).moves.get(name);
+    if (move?.exists) return move;
+  }
+  return undefined;
+}
+
+/**
+ * Get all unique moves across all generations.
+ * Uses the most recent generation's data for each move.
+ */
+export function getAllMovesAllGens() {
+  const seen = new Set<string>();
+  const allMoves: ReturnType<typeof getMove>[] = [];
+
+  // Start from Gen 9 and go backwards so we prefer newer data
+  for (let g = 9; g >= 1; g--) {
+    for (const move of gens.get(g).moves) {
+      if (!move.exists || move.num <= 0) continue;
+      if (seen.has(move.id)) continue;
+      seen.add(move.id);
+      allMoves.push(move);
+    }
+  }
+
+  return allMoves;
+}
+
 export function getAbility(name: string, genNum = 9) {
   return gens.get(genNum).abilities.get(name);
 }
